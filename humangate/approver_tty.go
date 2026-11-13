@@ -27,7 +27,10 @@ func (t *ttyApprover) Method() Method { return MethodTTY }
 func (t *ttyApprover) Approve(ctx context.Context, req Request) error {
 	fmt.Fprintf(t.prompt, "approve %s %q", req.Action, req.Subject)
 	if req.Detail != "" {
-		fmt.Fprintf(t.prompt, " (%s)", req.Detail)
+		// %q, matching Subject: Detail can carry content derived from the
+		// request being judged, and raw control bytes (ESC/CR) would let that
+		// content rewrite the visible prompt the human is answering.
+		fmt.Fprintf(t.prompt, " (%q)", req.Detail)
 	}
 	fmt.Fprint(t.prompt, "? [y/N] ")
 
