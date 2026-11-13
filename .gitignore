@@ -21,3 +21,6 @@ coverage*.out
 .DS_Store
 .idea/
 .vscode/
+
+# pre-rename release binaries kept locally
+/builds/releases/*/biogate-*
