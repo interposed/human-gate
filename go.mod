@@ -14,7 +14,7 @@ require (
 	github.com/dunglas/httpsfv v1.1.2 // indirect
 	github.com/goccy/go-json v0.11.2 // indirect
 	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
-	github.com/interposed/core v0.0.0
+	github.com/interposed/engine v0.0.0
 	github.com/lestrrat-go/blackmagic v1.0.4 // indirect
 	github.com/lestrrat-go/dsig v1.4.0 // indirect
 	github.com/lestrrat-go/dsig-secp256k1 v1.0.0 // indirect
@@ -36,4 +36,4 @@ require (
 
 replace github.com/keys-pub/go-libfido2 => ./third_party/go-libfido2
 
-replace github.com/interposed/core => ../enforcer
+replace github.com/interposed/engine => ../engine

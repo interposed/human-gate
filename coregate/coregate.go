@@ -11,8 +11,8 @@ package coregate
 import (
 	"context"
 
-	"github.com/interposed/core/enforcer"
-	"github.com/interposed/core/seam"
+	"github.com/interposed/engine/enforcer"
+	"github.com/interposed/engine/seam"
 	"github.com/interposed/human-gate/humangate"
 )
 
