@@ -20,6 +20,8 @@ func (stubBackend) register(bridge.Request) ([]byte, []byte, int, error) {
 	return nil, nil, 0, errNotBuilt
 }
 
-func (stubBackend) assert(bridge.Request) ([]byte, []byte, error) {
-	return nil, nil, errNotBuilt
+func (stubBackend) assert(bridge.Request) ([]byte, []byte, []byte, error) {
+	return nil, nil, nil, errNotBuilt
 }
+
+func (stubBackend) has(bridge.Request) (bool, error) { return false, nil }

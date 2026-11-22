@@ -20,6 +20,7 @@ const (
 	OpList     Op = "list"     // list connected FIDO2 devices
 	OpRegister Op = "register" // make a resident credential
 	OpAssert   Op = "assert"   // sign a challenge (the tap)
+	OpHas      Op = "has"      // silently (up=false) check if the plugged key already holds one of the given credentials
 )
 
 // COSE algorithm identifiers.
@@ -36,8 +37,11 @@ type Request struct {
 	UserName     string `json:"user_name,omitempty"`
 	PIN          string `json:"pin,omitempty"`
 	Alg          int    `json:"alg,omitempty"`            // register: preferred COSE alg
-	Challenge    []byte `json:"challenge,omitempty"`      // 32-byte clientDataHash
-	CredentialID []byte `json:"credential_id,omitempty"`  // assert: which credential
+	Challenge     []byte   `json:"challenge,omitempty"`      // 32-byte clientDataHash
+	CredentialID  []byte   `json:"credential_id,omitempty"`  // assert: which credential
+	CredentialIDs [][]byte `json:"credential_ids,omitempty"` // has: credentials to check for
+	HMACSalt      []byte   `json:"hmac_salt,omitempty"`      // assert: derive an hmac-secret KEK bound to this salt
+	HMAC          bool     `json:"hmac,omitempty"`           // register: enable the hmac-secret extension on the credential
 }
 
 // Response is returned by the bridge.
@@ -46,6 +50,7 @@ type Response struct {
 	Error string `json:"error,omitempty"`
 
 	Devices []string `json:"devices,omitempty"` // OpList
+	Has     bool     `json:"has,omitempty"`     // OpHas: the plugged key already holds one of the credentials
 
 	// OpRegister
 	CredentialID []byte `json:"credential_id,omitempty"`
@@ -53,8 +58,9 @@ type Response struct {
 	Alg          int    `json:"alg,omitempty"`
 
 	// OpAssert
-	AuthData []byte `json:"auth_data,omitempty"` // raw authenticator data (CBOR unwrapped)
-	Sig      []byte `json:"sig,omitempty"`
+	AuthData   []byte `json:"auth_data,omitempty"` // raw authenticator data (CBOR unwrapped)
+	Sig        []byte `json:"sig,omitempty"`
+	HMACSecret []byte `json:"hmac_secret,omitempty"` // hmac-secret output for the requested salt (a stable per-credential KEK)
 }
 
 // WriteMsg writes one JSON message followed by a newline.

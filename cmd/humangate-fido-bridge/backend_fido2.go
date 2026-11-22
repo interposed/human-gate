@@ -57,6 +57,11 @@ func (fidoBackend) register(req bridge.Request) ([]byte, []byte, int, error) {
 	// ID on assert, so we never need a resident key. Forcing RK made basic FIDO2 keys
 	// reject the request ("unsupported option"); omitting it works everywhere.
 	opts := &libfido2.MakeCredentialOpts{}
+	// Enable hmac-secret when asked, so this credential can later derive a stable
+	// per-salt KEK (used as a vault keyslot). Harmless when the key lacks it.
+	if req.HMAC {
+		opts.Extensions = []libfido2.Extension{libfido2.HMACSecretExtension}
+	}
 
 	alg := req.Alg
 	if alg == 0 {
@@ -74,22 +79,51 @@ func (fidoBackend) register(req bridge.Request) ([]byte, []byte, int, error) {
 	return att.CredentialID, att.PubKey, alg, nil
 }
 
-func (fidoBackend) assert(req bridge.Request) ([]byte, []byte, error) {
+func (fidoBackend) assert(req bridge.Request) ([]byte, []byte, []byte, error) {
 	d, err := firstDevice()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
-	assn, err := d.Assertion(req.RPID, req.Challenge, [][]byte{req.CredentialID}, req.PIN,
-		&libfido2.AssertionOpts{UP: libfido2.True})
+	aopts := &libfido2.AssertionOpts{UP: libfido2.True}
+	// When a salt is supplied, request the hmac-secret output: a stable KEK bound to
+	// this credential + salt, which the operator uses as a vault keyslot.
+	if len(req.HMACSalt) > 0 {
+		aopts.Extensions = []libfido2.Extension{libfido2.HMACSecretExtension}
+		aopts.HMACSalt = req.HMACSalt
+	}
+	assn, err := d.Assertion(req.RPID, req.Challenge, [][]byte{req.CredentialID}, req.PIN, aopts)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	authData, err := cborUnwrapBstr(assn.AuthDataCBOR)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return authData, assn.Sig, nil
+	return authData, assn.Sig, assn.HMACSecret, nil
+}
+
+// has silently (user-presence off) asks the plugged key whether it already holds
+// one of the given credentials - the FIDO2 way to detect a re-enrollment of the
+// same physical key, since CTAP2 exposes no device serial. A matching silent
+// assertion succeeds; a key that holds none returns an error (treated as "no").
+func (fidoBackend) has(req bridge.Request) (bool, error) {
+	if len(req.CredentialIDs) == 0 {
+		return false, nil
+	}
+	d, err := firstDevice()
+	if err != nil {
+		return false, err
+	}
+	ch := req.Challenge
+	if len(ch) != 32 {
+		ch = make([]byte, 32)
+		_, _ = rand.Read(ch)
+	}
+	if _, aerr := d.Assertion(req.RPID, ch, req.CredentialIDs, req.PIN, &libfido2.AssertionOpts{UP: libfido2.False}); aerr == nil {
+		return true, nil
+	}
+	return false, nil
 }
 
 // cborUnwrapBstr extracts the raw bytes from a CBOR byte-string (major type 2).
