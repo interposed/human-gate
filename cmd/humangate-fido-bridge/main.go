@@ -29,7 +29,8 @@ import (
 type backend interface {
 	list() ([]string, error)
 	register(req bridge.Request) (credID, pubKey []byte, alg int, err error)
-	assert(req bridge.Request) (authData, sig []byte, err error)
+	assert(req bridge.Request) (authData, sig, hmacSecret []byte, err error)
+	has(req bridge.Request) (bool, error)
 }
 
 var errUnknownOp = errors.New("humangate-fido-bridge: unknown op")
@@ -106,11 +107,17 @@ func dispatch(be backend, req bridge.Request) *bridge.Response {
 		}
 		return &bridge.Response{OK: true, CredentialID: cred, PubKey: pub, Alg: alg}
 	case bridge.OpAssert:
-		ad, sig, err := be.assert(req)
+		ad, sig, hmac, err := be.assert(req)
 		if err != nil {
 			return fail(err)
 		}
-		return &bridge.Response{OK: true, AuthData: ad, Sig: sig}
+		return &bridge.Response{OK: true, AuthData: ad, Sig: sig, HMACSecret: hmac}
+	case bridge.OpHas:
+		has, err := be.has(req)
+		if err != nil {
+			return fail(err)
+		}
+		return &bridge.Response{OK: true, Has: has}
 	default:
 		return fail(errUnknownOp)
 	}
